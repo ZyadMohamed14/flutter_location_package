@@ -1,42 +1,51 @@
 import 'package:flutter/services.dart';
 
+import 'enums/location_permission.dart';
+import 'models/location_settings.dart';
 import 'models/position.dart';
+import 'my_plugin_platform_interface.dart';
+
 import 'my_plugin_platform_interface.dart';
 
 class MyPlugin {
 
+  // ── Permissions ──────────────────────────────────────────────
 
-  ////  permission request
-  Future<String?> checkPermission() async {
+  Future<LocationPermission> checkPermission() {
     return MyPluginPlatform.instance.checkPermission();
   }
 
-  Future<String?> requestPermission() async {
+  Future<LocationPermission> requestPermission() {
     return MyPluginPlatform.instance.requestPermission();
   }
-  Future<Position?> getCurrentPosition() async {
+
+  // ── Location ─────────────────────────────────────────────────
+
+  Future<Position?> getCurrentPosition() {
     return MyPluginPlatform.instance.getCurrentPosition();
   }
 
-  Future<Position?> getLastKnownPosition() async {
+  Future<Position?> getLastKnownPosition() {
     return MyPluginPlatform.instance.getLastKnownPosition();
   }
 
-  Stream<Position> getPositionStream() {
-    return MyPluginPlatform.instance.getPositionStream();
+  Stream<Position> getPositionStream({LocationSettings? settings}) {
+    return MyPluginPlatform.instance.getPositionStream(settings: settings);
   }
-  Future<bool?> isLocationServiceEnabled() async {
+
+  // ── Location Service ─────────────────────────────────────────
+
+  Future<bool> isLocationServiceEnabled() {
     return MyPluginPlatform.instance.isLocationServiceEnabled();
   }
+
   Stream<bool> getLocationServiceStream() {
     return MyPluginPlatform.instance.getLocationServiceStream();
   }
-  Future<void> openLocationSettings() async {
+
+  Future<void> openLocationSettings() {
     return MyPluginPlatform.instance.openLocationSettings();
   }
-
-
-
 }
 
 

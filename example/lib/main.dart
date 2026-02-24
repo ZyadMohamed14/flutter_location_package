@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:my_plugin/enums/location_accuracy.dart';
+import 'package:my_plugin/enums/location_permission.dart';
+import 'package:my_plugin/models/location_settings.dart';
 import 'package:my_plugin/models/position.dart';
 import 'package:my_plugin/my_plugin.dart';
 
@@ -23,10 +26,16 @@ class _MyAppState extends State<MyApp> {
   StreamSubscription<Position>? _positionSubscription;
   Stream<Position>? _positionStream;
   Stream<bool>? _locationServiceStream;
+
   Future<void> checkPermission() async {
     try {
-      permissionStatus =
-          await _myPlugin.checkPermission() ?? 'Fail to check permission';
+      final permission = await _myPlugin.checkPermission();
+      permissionStatus = switch (permission) {
+        LocationPermission.whileInUse => '✅ Permission granted',
+        LocationPermission.always => '✅ Permission always granted',
+        LocationPermission.deniedForever => '❌ Permission permanently denied',
+        LocationPermission.denied => '⚠️ Permission denied',
+      };
     } on PlatformException catch (e) {
       permissionStatus = 'Fail to check permission $e';
     }
@@ -35,8 +44,13 @@ class _MyAppState extends State<MyApp> {
 
   Future<void> requestPermission() async {
     try {
-      permissionStatus =
-          await _myPlugin.requestPermission() ?? 'Fail to request Permission';
+      final permission = await _myPlugin.requestPermission();
+      permissionStatus = switch (permission) {
+        LocationPermission.whileInUse => '✅ Permission granted',
+        LocationPermission.always => '✅ Permission always granted',
+        LocationPermission.deniedForever => '❌ Permission permanently denied',
+        LocationPermission.denied => '⚠️ Permission denied',
+      };
     } on PlatformException catch (e) {
       permissionStatus = 'Fail to request Permission $e';
     }
@@ -65,12 +79,10 @@ class _MyAppState extends State<MyApp> {
       setState(() {
         permissionStatus = switch (e.code) {
           'LOCATION_SERVICE_DISABLED' =>
-          '📍 Please turn on GPS in your device settings',
-          'PERMISSION_DENIED' =>
-          '🔒 Location permission denied',
-          'LOCATION_ERROR' =>
-          '❌ Location error: ${e.message}',
-          _ => '❌ Unknown error: ${e.message}'
+            '📍 Please turn on GPS in your device settings',
+          'PERMISSION_DENIED' => '🔒 Location permission denied',
+          'LOCATION_ERROR' => '❌ Location error: ${e.message}',
+          _ => '❌ Unknown error: ${e.message}',
         };
       });
     }
@@ -78,17 +90,24 @@ class _MyAppState extends State<MyApp> {
   }
 
   void listenToPositionStream() {
+    final locationSettings = LocationSettings(
+      accuracy: LocationAccuracy.best,
+      intervalMs: 5000,
+      distanceFilter: 0,
+    );
     setState(() {
-      _positionStream = _myPlugin.getPositionStream(); // ← set stream once here
+      _positionStream = _myPlugin.getPositionStream(
+
+      ); // ← set stream once here
     });
   }
 
   void stopLocationUpdates() {
-   _positionSubscription?.cancel();
-   setState(() {
-     _positionStream =null;
-   });
-}
+    _positionSubscription?.cancel();
+    setState(() {
+      _positionStream = null;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +142,7 @@ class _MyAppState extends State<MyApp> {
                   } else {
                     return Text('Waiting for position...');
                   }
-                }
+                },
               ),
               ElevatedButton(
                 onPressed: listenToPositionStream,
@@ -135,19 +154,23 @@ class _MyAppState extends State<MyApp> {
                 child: const Text('Stop Location Stream'),
               ),
               StreamBuilder<bool>(
-                  stream: _locationServiceStream,
-                  builder: (context, snapshot) {
-                    final isEnabled = snapshot.data;
-                    return Text(
-                        isEnabled == null ? 'GPS status unknown' :
-                        isEnabled ? '✅ GPS is ON' : '❌ GPS is OFF'
-                    );
-                  }
+                stream: _locationServiceStream,
+                builder: (context, snapshot) {
+                  final isEnabled = snapshot.data;
+                  return Text(
+                    isEnabled == null
+                        ? 'GPS status unknown'
+                        : isEnabled
+                        ? '✅ GPS is ON'
+                        : '❌ GPS is OFF',
+                  );
+                },
               ),
               ElevatedButton(
                 onPressed: () {
                   setState(() {
-                    _locationServiceStream = _myPlugin.getLocationServiceStream();
+                    _locationServiceStream = _myPlugin
+                        .getLocationServiceStream();
                   });
                 },
                 child: Text('Monitor GPS Status'),
@@ -163,5 +186,4 @@ class _MyAppState extends State<MyApp> {
       ),
     );
   }
-
 }

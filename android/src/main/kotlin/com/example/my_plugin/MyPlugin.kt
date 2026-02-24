@@ -61,6 +61,7 @@ class MyPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel.setMethodCallHandler(null)
         eventChannel.setStreamHandler(null)
+        locationServiceEventChannel.setStreamHandler(null)  // ← correct place
         locationHelper?.dispose()
         locationHelper = null
         permissionHelper = null
@@ -78,7 +79,7 @@ class MyPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
         pendingResult = null
         pendingLocationRequest = null
         activity = null
-        locationServiceEventChannel.setStreamHandler(null)
+
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
@@ -93,7 +94,13 @@ class MyPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
 
     override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
-            "checkPermission" -> result.success(permissionHelper?.checkPermission())
+            "checkPermission" -> {
+                val act = activity ?: run {
+                    result.error("NO_ACTIVITY", "Activity not available", null)
+                    return
+                }
+                result.success(permissionHelper?.checkPermission(act))
+            }
             "requestPermission" -> handleRequestPermission(result)
             "getCurrentPosition" -> handleLocationRequest("getCurrentPosition", result)
             "getLastKnownPosition" -> handleLocationRequest("getLastKnownPosition", result)
@@ -102,6 +109,7 @@ class MyPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
                 locationHelper?.openLocationSetting()
                 result.success(null)
             }
+
             else -> result.notImplemented()
         }
     }
@@ -145,6 +153,7 @@ class MyPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
                 onSuccess = { result.success(it) },
                 onError = { result.error("LOCATION_ERROR", it, null) }
             )
+
             "getLastKnownPosition" -> locationHelper?.getLastKnownPosition(
                 onSuccess = { result.success(it) },
                 onError = { result.error("LOCATION_ERROR", it, null) }
@@ -195,7 +204,7 @@ class MyPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
         val savedRequest = pendingLocationRequest
         pendingResult = null
         pendingLocationRequest = null
-        savedResult?.let { savedRequest?.let  { req -> fetchLocation(req, savedResult) } }
+        savedResult?.let { savedRequest?.let { req -> fetchLocation(req, savedResult) } }
 
         return true
     }
@@ -210,8 +219,23 @@ class MyPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
                 sink.error("PERMISSION_DENIED", "Location permission not granted", null)
                 return
             }
+            val argumentsMap = arguments as? Map<*, *>
+            val accuracy = argumentsMap?.get("accuracy") as? String ?: "best"
+            val priority = when (accuracy) {
+                "lowest" -> Priority.PRIORITY_PASSIVE
+                "low" -> Priority.PRIORITY_LOW_POWER
+                "medium" -> Priority.PRIORITY_BALANCED_POWER_ACCURACY
+                "high", "best" -> Priority.PRIORITY_HIGH_ACCURACY
+                else -> Priority.PRIORITY_HIGH_ACCURACY
+            }
+            val intervalMs = (argumentsMap?.get("intervalMs") as? Int)?.toLong() ?: 5000L
+
+
             locationHelper?.startLocationUpdates(
+
                 onLocation = { eventSink?.success(it) },
+                priority = priority,
+                intervalMs = intervalMs,
                 onError = { eventSink?.error("LOCATION_ERROR", it, null) }
             )
         }
@@ -224,6 +248,8 @@ class MyPlugin : FlutterPlugin, MethodCallHandler, ActivityAware,
 
     private val locationServiceStreamHandler = object : EventChannel.StreamHandler {
         override fun onListen(arguments: Any?, sink: EventChannel.EventSink) {
+
+
             locationServiceEventSink = sink
             locationHelper?.startLocationServiceMonitoring { isEnabled ->
                 locationServiceEventSink?.success(isEnabled)

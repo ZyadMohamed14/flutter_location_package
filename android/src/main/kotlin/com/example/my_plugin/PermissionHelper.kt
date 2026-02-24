@@ -20,17 +20,29 @@ class PermissionHelper(
         )
     }
 
-    // Callback invoked after permission result
-    // MyPlugin sets this so it knows what happened
-    var onPermissionResult: ((granted: Boolean, deniedForever: Boolean) -> Unit)? = null
 
-    fun checkPermission(): String {
+
+    fun checkPermission(activity: Activity): String {
         val status = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.ACCESS_FINE_LOCATION
         )
-        return when {
-            status == PackageManager.PERMISSION_GRANTED -> "granted"
+
+        return when ( status) {
+            // Case 1 — already granted
+            PackageManager.PERMISSION_GRANTED -> "granted"
+
+            // Case 2 — denied forever (never ask again was ticked)
+            // shouldShowRequestPermissionRationale returns false in two cases:
+            // 1. User never been asked yet
+            // 2. User ticked "never ask again"
+            // We can tell which one by checking if status is DENIED first
+            PackageManager.PERMISSION_DENIED if !ActivityCompat.shouldShowRequestPermissionRationale(
+                activity,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) -> "deniedForever"
+
+            // Case 3 — denied but can ask again
             else -> "denied"
         }
     }

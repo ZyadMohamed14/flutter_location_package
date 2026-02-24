@@ -1,28 +1,42 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:my_plugin/my_plugin.dart';
 
+import 'enums/location_permission.dart';
+import 'models/location_settings.dart';
 import 'models/position.dart';
 import 'my_plugin_platform_interface.dart';
 
-/// An implementation of [MyPluginPlatform] that uses method channels.
 class MethodChannelMyPlugin extends MyPluginPlatform {
-  /// The method channel used to interact with the native platform.
+
   @visibleForTesting
   final methodChannel = const MethodChannel('my_plugin');
-
   final eventChannel = const EventChannel('my_plugin/location_stream');
-  final locationServiceEventChannel = const EventChannel('my_plugin/location_service_stream');
+  final locationServiceEventChannel =
+  const EventChannel('my_plugin/location_service_stream');
+
+  // ── Permissions ──────────────────────────────────────────────
 
   @override
-  Future<String?> checkPermission() {
-    return methodChannel.invokeMethod<String>('checkPermission');
+  Future<LocationPermission> checkPermission() async {
+    final status = await methodChannel.invokeMethod<String>('checkPermission');
+    return _toLocationPermission(status);
   }
 
   @override
-  Future<String?> requestPermission() {
-    return methodChannel.invokeMethod<String>('requestPermission');
+  Future<LocationPermission> requestPermission() async {
+    final status = await methodChannel.invokeMethod<String>('requestPermission');
+    return _toLocationPermission(status);
   }
+
+  LocationPermission _toLocationPermission(String? status) {
+    switch (status) {
+      case 'granted': return LocationPermission.whileInUse;
+      case 'deniedForever': return LocationPermission.deniedForever;
+      default: return LocationPermission.denied;
+    }
+  }
+
+  // ── Location ─────────────────────────────────────────────────
 
   @override
   Future<Position?> getCurrentPosition() async {
@@ -39,14 +53,18 @@ class MethodChannelMyPlugin extends MyPluginPlatform {
   }
 
   @override
-  Stream<Position> getPositionStream() {
-    return eventChannel.receiveBroadcastStream().map(
-      (event) => Position.fromMap(Map<String, dynamic>.from(event)),
-    );
+  Stream<Position> getPositionStream({LocationSettings? settings}) {
+    return eventChannel
+        .receiveBroadcastStream(settings?.toMap())
+        .map((event) => Position.fromMap(event as Map<dynamic, dynamic>));
   }
+
+  // ── Location Service ─────────────────────────────────────────
+
   @override
-  Future<bool?> isLocationServiceEnabled() async {
-    return await methodChannel.invokeMethod<bool>('isLocationServiceEnabled');
+  Future<bool> isLocationServiceEnabled() async {
+    return await methodChannel.invokeMethod<bool>('isLocationServiceEnabled')
+        ?? false;
   }
 
   @override

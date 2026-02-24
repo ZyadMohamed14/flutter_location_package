@@ -1,5 +1,7 @@
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
+import 'enums/location_permission.dart';
+import 'models/location_settings.dart';
 import 'models/position.dart';
 import 'my_plugin.dart';
 import 'my_plugin_method_channel.dart';
@@ -26,12 +28,17 @@ abstract class MyPluginPlatform extends PlatformInterface {
   }
 
 
-  Future<String?> checkPermission();
-  Future<String?> requestPermission();
-  Future<Position?> getLastKnownPosition();
+  // permissions — typed enum now
+  Future<LocationPermission> checkPermission();
+  Future<LocationPermission> requestPermission();
+
+  // location — same but Position is now imported from src/
   Future<Position?> getCurrentPosition();
-  Stream<Position> getPositionStream();
-  Future<bool?> isLocationServiceEnabled();
+  Future<Position?> getLastKnownPosition();
+  Stream<Position> getPositionStream({LocationSettings? settings});
+
+  // service status
+  Future<bool> isLocationServiceEnabled();
   Stream<bool> getLocationServiceStream();
   Future<void> openLocationSettings();
 }

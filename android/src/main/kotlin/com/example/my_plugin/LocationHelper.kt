@@ -30,18 +30,20 @@ class LocationHelper(private val context: Context) {
 
 
     // ── One-shot ─────────────────────────────────────────────────
-     fun isLocationServiceEnabled(): Boolean {
+    fun isLocationServiceEnabled(): Boolean {
 
         val locationManager = context.getSystemService(Context.LOCATION_SERVICE)
                 as android.location.LocationManager
         return locationManager.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ||
                 locationManager.isProviderEnabled(android.location.LocationManager.NETWORK_PROVIDER)
     }
-    fun openLocationSetting(){
+
+    fun openLocationSetting() {
         val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
         intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK
         context.startActivity(intent)
     }
+
     fun startLocationServiceMonitoring(
         onStatusChange: (Boolean) -> Unit
     ) {
@@ -61,6 +63,7 @@ class LocationHelper(private val context: Context) {
         // Emit current status immediately when stream starts
         onStatusChange(isLocationServiceEnabled())
     }
+
     fun stopLocationServiceMonitoring() {
         broadcastReceiver?.let {
             try {
@@ -115,34 +118,41 @@ class LocationHelper(private val context: Context) {
     @RequiresPermission(allOf = [Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION])
     fun startLocationUpdates(
         onLocation: (Map<String, Any?>) -> Unit,
+        priority: Int,
+        intervalMs: Long,
         onError: (String) -> Unit
     ) {
-        val request = LocationRequest.Builder(
-            Priority.PRIORITY_HIGH_ACCURACY,
-            5000L
-        ).apply {
-            setMinUpdateDistanceMeters(10f)
-            setGranularity(Granularity.GRANULARITY_PERMISSION_LEVEL)
-            setWaitForAccurateLocation(true)
-        }.build()
+        try {
+            val request = LocationRequest.Builder(
+                priority,
+                intervalMs
+            ).apply {
+                setMinUpdateDistanceMeters(10f)
+                setGranularity(Granularity.GRANULARITY_PERMISSION_LEVEL)
+                setWaitForAccurateLocation(true)
+            }.build()
 
-        locationCallback = object : LocationCallback() {
-            override fun onLocationResult(result: LocationResult) {
-                result.lastLocation?.let { onLocation(it.toMap()) }
-            }
+            locationCallback = object : LocationCallback() {
+                override fun onLocationResult(result: LocationResult) {
+                    result.lastLocation?.let { onLocation(it.toMap()) }
+                }
 
 //            override fun onLocationAvailability(availability: LocationAvailability) {
 //                if (!availability.isLocationAvailable) {
 //                    onError("Location services unavailable")
 //                }
 //            }
+            }
+
+            fusedClient.requestLocationUpdates(
+                request,
+                locationCallback!!,
+                Looper.getMainLooper()
+            )
+        } catch (e : Exception){
+            onError(e.message ?: "Unknown error")
         }
 
-        fusedClient.requestLocationUpdates(
-            request,
-            locationCallback!!,
-            Looper.getMainLooper()
-        )
     }
 
     fun stopLocationUpdates() {
